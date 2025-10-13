@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Styled Real-Time Stock Ticker</title>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Real-Time Stock Ticker <span class="title-accent" style="font-weight:600;font-size:12px;margin-left:8px;">Live • Styled</span></h1>
+        <div class="subtitle">Live price updates with polished UI — responsive & accessible</div>
+      </div>
+
+      <div class="controls">
+        <div class="chip">Connection: <strong id="connLabel" style="margin-left:6px;color:var(--text)">—</strong></div>
+        <div class="chip" title="Simulated feed if no WS server">Mode: <strong style="margin-left:6px;color:var(--text)">Auto</strong></div>
+      </div>
+    </header>
+
+    <main class="card" role="main" aria-labelledby="ticker-title">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div>
+          <strong id="ticker-title">Top Symbols</strong>
+          <div class="meta">Prices update in real time (simulation if server isn't available)</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:center;">
+          <div class="status" aria-hidden="true">
+            <div id="statusDot" class="dot"></div>
+            <div id="statusText" style="color:var(--muted); font-size:13px;">Connecting...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticker-grid">
+        <table class="ticker" aria-live="polite">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Price (USD)</th>
+              <th>Change</th>
+              <th>1s Spark</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <!-- rows populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>

@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Styled Real-Time Stock Ticker</title>
+
+<style>
+  :root{
+    --bg: #0b1220;
+    --card: rgba(255,255,255,0.03);
+    --muted: #9fb0c8;
+    --text: #e6eef8;
+    --glass: rgba(255,255,255,0.04);
+    --accent: linear-gradient(90deg,#06b6d4,#7c3aed);
+    --radius: 14px;
+    --shadow: 0 8px 30px rgba(2,6,23,0.6);
+    --up: #10b981;
+    --down: #ef4444;
+    --neutral: #94a3b8;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+
+  /* Page */
+  html,body{
+    height:100%;
+    margin:0;
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.06), transparent 6%),
+                radial-gradient(900px 500px at 90% 90%, rgba(6,182,212,0.04), transparent 4%),
+                var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  .wrap{
+    max-width:1100px;
+    margin:28px auto;
+    padding:20px;
+  }
+
+  header {
+    display:flex;
+    gap:16px;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:16px;
+  }
+
+  h1{
+    font-size:20px;
+    margin:0;
+    letter-spacing: -0.01em;
+  }
+  .subtitle{
+    color:var(--muted);
+    font-size:13px;
+  }
+
+  /* top controls */
+  .controls {
+    display:flex;
+    gap:10px;
+    align-items:center;
+  }
+  .chip {
+    background:var(--glass);
+    padding:8px 12px;
+    border-radius:999px;
+    font-size:13px;
+    color:var(--muted);
+    display:inline-flex;
+    gap:8px;
+    align-items:center;
+  }
+
+  /* Card */
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    padding:14px;
+    border:1px solid rgba(255,255,255,0.03);
+  }
+
+  /* Table layout - responsive */
+  .ticker-grid {
+    display:grid;
+    grid-template-columns: 1fr;
+    gap:10px;
+    margin-top:12px;
+  }
+
+  @media(min-width:760px){
+    .ticker-grid { grid-template-columns: 1fr; }
+  }
+
+  table.ticker{
+    width:100%;
+    border-collapse:collapse;
+  }
+  thead th{
+    text-align:left;
+    font-size:12px;
+    color:var(--muted);
+    padding:10px 12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    font-weight:600;
+  }
+  tbody tr{
+    transition: background-color .18s ease, transform .12s ease;
+    transform-origin:left center;
+  }
+  tbody tr + tr { border-top: 1px solid rgba(255,255,255,0.02); }
+
+  td{
+    padding:12px;
+    vertical-align:middle;
+    font-size:15px;
+  }
+  .symbol { font-weight:700; font-size:15px; }
+  .price { font-weight:700; font-size:15px; }
+  .meta { color:var(--muted); font-size:12px; }
+
+  /* change pill */
+  .chg {
+    display:inline-block;
+    padding:6px 10px;
+    border-radius:999px;
+    font-weight:700;
+    font-size:13px;
+    min-width:96px;
+    text-align:center;
+    box-shadow: 0 2px 8px rgba(2,6,23,0.35), inset 0 -1px rgba(0,0,0,0.12);
+  }
+  .up { background: rgba(16,185,129,0.08); color:var(--up); }
+  .down { background: rgba(239,68,68,0.08); color:var(--down); }
+  .neutral { background: rgba(148,163,184,0.06); color:var(--neutral); }
+
+  /* sparkline container */
+  .spark {
+    width:140px;
+    height:28px;
+    display:inline-block;
+  }
+
+  /* row hover/focus */
+  tbody tr:hover { background: rgba(255,255,255,0.018); transform: translateY(-4px); }
+  tbody tr:focus-within { outline: 2px solid rgba(124,58,237,0.12); }
+
+  /* small responsive adjustments */
+  @media(max-width:520px){
+    thead th:nth-child(4), td .spark { display:none; }
+    td { padding:10px 8px; font-size:14px; }
+    .chg { min-width:72px; font-size:12px; padding:6px 8px; }
+  }
+
+  /* nice loader / connection status */
+  .status {
+    display:inline-flex;
+    gap:8px;
+    align-items:center;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .dot {
+    width:10px; height:10px; border-radius:50%;
+    background:linear-gradient(180deg,#0ea5b7,#7c3aed);
+    box-shadow:0 4px 10px rgba(124,58,237,0.12);
+    transform-origin:center;
+    animation: pulse 1.6s infinite ease-in-out;
+    opacity:0.95;
+  }
+  .dot.disconnected { background:linear-gradient(180deg,#ef4444,#f97316); animation:none; transform:scale(.92); }
+
+  @keyframes pulse {
+    0% { transform: scale(1); opacity:0.9; }
+    50% { transform: scale(1.18); opacity:0.55; }
+    100% { transform: scale(1); opacity:0.9; }
+  }
+
+  /* subtle gradient header */
+  .title-accent {
+    padding:6px 10px;
+    border-radius:10px;
+    background: linear-gradient(90deg, rgba(124,58,237,0.12), rgba(6,182,212,0.08));
+  }
+
+  /* accessibility */
+  [role="status"] { position: absolute; left:-9999px; top:auto; width:1px; height:1px; overflow:hidden; }
+
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Real-Time Stock Ticker <span class="title-accent" style="font-weight:600;font-size:12px;margin-left:8px;">Live • Styled</span></h1>
+        <div class="subtitle">Live price updates with polished UI — responsive & accessible</div>
+      </div>
+
+      <div class="controls">
+        <div class="chip">Connection: <strong id="connLabel" style="margin-left:6px;color:var(--text)">—</strong></div>
+        <div class="chip" title="Simulated feed if no WS server">Mode: <strong style="margin-left:6px;color:var(--text)">Auto</strong></div>
+      </div>
+    </header>
+
+    <main class="card" role="main" aria-labelledby="ticker-title">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div>
+          <strong id="ticker-title">Top Symbols</strong>
+          <div class="meta">Prices update in real time (simulation if server isn't available)</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:center;">
+          <div class="status" aria-hidden="true">
+            <div id="statusDot" class="dot"></div>
+            <div id="statusText" style="color:var(--muted); font-size:13px;">Connecting...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticker-grid">
+        <table class="ticker" aria-live="polite">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Price (USD)</th>
+              <th>Change</th>
+              <th>1s Spark</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <!-- rows populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+<script>
+/*
+  Minimal JS to:
+   - connect to ws://localhost (works if you run server.js)
+   - fall back to a simulated feed if WS fails
+   - update DOM: price, delta, sparkline
+*/
+
+const DEFAULT_SYMBOLS = {
+  AAPL: 175.00,
+  GOOGL: 135.50,
+  MSFT: 330.25,
+  TSLA: 270.00,
+  AMZN: 145.30,
+  NVDA: 980.65,
+  META: 320.10
+};
+
+const tbody = document.getElementById('tbody');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const connLabel = document.getElementById('connLabel');
+
+let rows = {}; // symbol -> {el, lastPrice, spark:[]}
+let ws;
+
+/* create initial rows */
+function initRows(initial) {
+  tbody.innerHTML = '';
+  rows = {};
+  Object.keys(initial).forEach(sym => {
+    const tr = document.createElement('tr');
+    tr.tabIndex = 0;
+    tr.innerHTML = `
+      <td><span class="symbol">${sym}</span><div class="meta" style="margin-top:6px">NASDAQ</div></td>
+      <td><div class="price" data-symbol="${sym}">${Number(initial[sym]).toFixed(2)}</div></td>
+      <td><div class="chg neutral" data-chg="${sym}">—</div></td>
+      <td><div class="spark" id="spark-${sym}" aria-hidden="true"></div></td>
+    `;
+    tbody.appendChild(tr);
+    rows[sym] = { el: tr, lastPrice: Number(initial[sym]), spark: [Number(initial[sym])] };
+    drawTinySpark(sym, rows[sym].spark);
+  });
+}
+
+/* format util */
+function fmt(n){ return Number(n).toFixed(2); }
+
+/* draw sparkline - simple canvas */
+function drawTinySpark(symbol, data){
+  const container = document.getElementById('spark-' + symbol);
+  if(!container) return;
+  let canvas = container.querySelector('canvas');
+  if(!canvas){
+    canvas = document.createElement('canvas');
+    canvas.width = 140;
+    canvas.height = 28;
+    canvas.style.width = '140px';
+    canvas.style.height = '28px';
+    container.appendChild(canvas);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const pad = 4;
+  const w = canvas.width - pad*2;
+  const h = canvas.height - pad*2;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = pad + (i / Math.max(1, data.length - 1)) * w;
+    const y = pad + h - ((v - min) / range) * h;
+    if(i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.stroke();
+
+  // last dot
+  const lastX = pad + ((data.length - 1) / Math.max(1, data.length - 1)) * w;
+  const lastY = pad + h - ((data[data.length-1] - min) / range) * h;
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 2.2, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.fill();
+}
+
+/* apply updates to UI */
+function applyUpdate(sym, newPrice){
+  const r = rows[sym];
+  if(!r) return;
+  const old = r.lastPrice;
+  const diff = newPrice - old;
+  const pct = (diff / old) * 100;
+
+  r.lastPrice = newPrice;
+  r.spark.push(newPrice);
+  if(r.spark.length > 18) r.spark.shift();
+
+  const priceEl = document.querySelector('.price[data-symbol="'+sym+'"]');
+  const chgEl = document.querySelector('.chg[data-chg="'+sym+'"]');
+
+  if(priceEl) priceEl.textContent = fmt(newPrice);
+  if(chgEl){
+    const sign = diff > 0 ? '+' : (diff < 0 ? '' : '');
+    chgEl.textContent = `${diff >= 0 ? '+' : ''}${fmt(diff)} (${sign}${Math.abs(pct).toFixed(2)}%)`;
+    chgEl.classList.remove('up','down','neutral');
+    if(diff > 0.0001) chgEl.classList.add('up');
+    else if(diff < -0.0001) chgEl.classList.add('down');
+    else chgEl.classList.add('neutral');
+  }
+
+  // animate row
+  r.el.style.transform = diff > 0 ? 'translateY(-6px)' : (diff < 0 ? 'translateY(3px)' : 'translateY(0)');
+  setTimeout(()=> r.el.style.transform = '', 130);
+
+  drawTinySpark(sym, r.spark);
+}
+
+/* simulate feed (random walk) */
+function simulateStep(){
+  Object.keys(rows).forEach(sym => {
+    const old = rows[sym].lastPrice;
+    const pct = (Math.random() - 0.5) * 0.012; // ±0.6% roughly
+    const next = +(old * (1 + pct)).toFixed(2);
+    applyUpdate(sym, next);
+  });
+}
+
+/* try to connect to WebSocket server; fallback to simulate */
+function startLive(){
+  // determine ws url same-host
+  const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const url = wsProto + '://' + location.host;
+
+  let connectedOnce = false;
+  try {
+    ws = new WebSocket(url);
+  } catch(e){
+    // immediate fallback if invalid (e.g., file://)
+    setStatus('No WS', true);
+    setTimeout(()=> setStatus('Simulated', false), 300);
+    setInterval(simulateStep, 1000);
+    return;
+  }
+
+  ws.addEventListener('open', () => {
+    connectedOnce = true;
+    setStatus('Connected', false, true);
+    connLabel.textContent = 'WS';
+  });
+
+  ws.addEventListener('message', ev => {
+    // expected formats:
+    // { type: 'snapshot', data: [{symbol:'AAPL', price:123.45}, ...] }
+    // { type: 'ticker', data: [{symbol:'AAPL', price:124.11}, ...] }
+    try {
+      const msg = JSON.parse(ev.data);
+      if(msg.type === 'snapshot' && Array.isArray(msg.data)){
+        msg.data.forEach(i => {
+          if(rows[i.symbol]) {
+            rows[i.symbol].lastPrice = Number(i.price);
+            const el = document.querySelector('.price[data-symbol="'+i.symbol+'"]');
+            if(el) el.textContent = Number(i.price).toFixed(2);
+            rows[i.symbol].spark = [Number(i.price)];
+            drawTinySpark(i.symbol, rows[i.symbol].spark);
+          }
+        });
+      } else if(msg.type === 'ticker' && Array.isArray(msg.data)){
+        msg.data.forEach(i => {
+          if(rows[i.symbol]) applyUpdate(i.symbol, Number(i.price));
+        });
+      }
+    } catch(err){
+      console.warn('Invalid WS message', err);
+    }
+  });
+
+  ws.addEventListener('close', () => {
+    setStatus('Disconnected', true);
+    connLabel.textContent = 'None';
+    // fallback to simulate if we had never connected
+    if(!connectedOnce){
+      setTimeout(()=> {
+        setStatus('Simulated', false);
+        setInterval(simulateStep, 1000);
+      }, 400);
+    } else {
+      // attempt to simulate while server down
+      setTimeout(()=> {
+        setStatus('Simulated', false);
+        setInterval(simulateStep, 1000);
+      }, 600);
+    }
+  });
+
+  ws.addEventListener('error', () => {
+    setStatus('Error', true);
+    connLabel.textContent = 'Err';
+  });
+}
+
+/* update connection status UI */
+function setStatus(text, isBad=false, isGood=false){
+  statusText.textContent = text;
+  if(isGood){
+    statusDot.classList.remove('disconnected');
+    statusText.style.color = '#9ae6b4';
+  } else if(isBad){
+    statusDot.classList.add('disconnected');
+    statusText.style.color = '#fca5a5';
+  } else {
+    statusDot.classList.remove('disconnected');
+    statusText.style.color = 'var(--muted)';
+  }
+}
+
+/* boot */
+initRows(DEFAULT_SYMBOLS);
+setStatus('Starting…', false);
+startLive();
+
+</script>
+</body>
+</html>
